@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIYABI AI Solutions — ラストワンマイル デモ</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .hero { padding: 26px 0 8px; }
+  .hero h1 { font-size: 30px; margin: 8px 0 6px; }
+  .hero p { color: var(--muted); max-width: 760px; }
+  .cards { display:grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-top: 24px; }
+  .card { display:block; background: var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); transition: transform .12s ease, border-color .12s; color: var(--text); }
+  .card:hover { transform: translateY(-3px); border-color: rgba(77,163,255,.5); }
+  .card .num { font-size:12px; color: var(--muted); letter-spacing:.1em; }
+  .card h3 { margin: 8px 0 6px; font-size: 17px; }
+  .card p { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+  .card .go { font-size: 13px; color: var(--accent); }
+  .concept { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:14px; margin-top: 28px; }
+  .concept .box { background: var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .concept .box .h { font-size:12px; color:var(--muted); }
+  .concept .box .b { font-size:14px; margin-top:4px; }
+  .arrow { color: var(--muted); align-self:center; text-align:center; }
+  @media(max-width:900px){ .cards{grid-template-columns:1fr} .concept{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs">提案デモ</div>
+  </div>
+
+  <div class="hero">
+    <span class="pill">提案コンセプト</span>
+    <h1>AIのラストワンマイルを埋める</h1>
+    <p>
+      現場で取得した運用データ（カメラ・RFID・センサー）は、AWS基盤に蓄積され、Kintone等でBI的に見える化されています。
+      ただ「貯める・並べる」だけでは <b>「気づき」と「打ち手」</b> までは届きません。
+      そこをMIYABIが、AI駆動の分析・検知・予測ダッシュボードで埋めます。既存の仕組みはそのまま、活用価値だけを引き上げます。
+    </p>
+  </div>
+
+  <div class="concept" style="grid-template-columns:1fr auto 1fr auto 1fr">
+    <div class="box"><div class="h">① データ取得</div><div class="b">📷 カメラ・RFID・センサー<br><span style="color:var(--muted);font-size:12px">現場のIoTデータ</span></div></div>
+    <div class="arrow">▶</div>
+    <div class="box"><div class="h">② 基盤・蓄積／可視化</div><div class="b">☁️ AWS ＋ Kintone(BI)<br><span style="color:var(--muted);font-size:12px">貯める・並べる</span></div></div>
+    <div class="arrow">▶</div>
+    <div class="box" style="border-color:rgba(200,16,46,.5)"><div class="h" style="color:var(--miyabi)">③ MIYABI ラストワンマイル</div><div class="b">🧠 AI分析・検知・予測<br><span style="color:var(--muted);font-size:12px">気づき・打ち手まで届ける</span></div></div>
+  </div>
+
+  <div class="cards">
+    <a class="card" href="01-rfid-process/index.html">
+      <div class="num">DEMO 01</div>
+      <h3>RFID工程管理ダッシュボード</h3>
+      <p>工程通過データをリアルタイム可視化し、滞留・遅延をAIが自動検知してアラート。</p>
+      <span class="go">開く →</span>
+    </a>
+    <a class="card" href="02-predictive-maintenance/index.html">
+      <div class="num">DEMO 02</div>
+      <h3>予兆保全ダッシュボード</h3>
+      <p>センサーの劣化トレンドから故障時期を予測。突発停止を計画保全に置き換える。</p>
+      <span class="go">開く →</span>
+    </a>
+    <a class="card" href="03-defect-analytics/index.html">
+      <div class="num">DEMO 03</div>
+      <h3>AIカメラ検品 不良傾向分析</h3>
+      <p>検品結果から「いつ�

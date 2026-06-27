@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIカメラ検品 不良傾向分析 | MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">AIカメラ検品 不良傾向分析 <span class="pill live"><span class="dot"></span>LIVE</span></h1>
+  <p class="subtitle">
+    AIカメラの検品結果を貯めるだけで終わらせず、<b>「いつ・どの工程で・なぜ」不良が増えるか</b>を分析し改善につなげる。
+    <span class="pill">取得：AIカメラ / 画像</span><span class="pill">基盤：AWS</span><span class="pill">可視化：Kintone / BI</span><span class="pill">傾向分析：MIYABI</span>
+  </p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">本日検査数</div><div class="value" id="k-insp">0 <small>個</small></div><div class="trend down">AIカメラ自動検品</div></div>
+    <div class="kpi warn"><div class="label">不良率</div><div class="value" id="k-rate">— <small>%</small></div><div class="trend up" id="k-rate-t">直近24h</div></div>
+    <div class="kpi bad"><div class="label">急増中の不良</div><div class="value" style="font-size:20px">打痕傷</div><div class="trend up">前週比 +2.4倍</div></div>
+    <div class="kpi ok"><div class="label">見逃し削減</div><div class="value" style="color:var(--accent-2)">▲63<small>%</small></div><div class="trend down">目視併用比</div></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="panel">
+      <h2>不良率の推移（14日間）と異常日検知</h2>
+      <p class="hint">日次不良率。管理限界(UCL)を超えた日をAIが異常としてマーキング。</p>
+      <canvas id="chart-rate"></canvas>
+      <div class="ai-note">🧠 <b>AIのラストワンマイル：</b> OK/NG判定だけでなく、不良率の時系列から「異常な増加」を自動検知し、原因工程の切り分けまで支援します。</div>
+    </div>
+    <div class="panel">
+      <h2>不良種別 内訳（パレート）</h2>
+      <p class="hint">件数の多い順。上位2種で全体の約7割。</p>
+      <canvas id="chart-pareto" ></canvas>
+    </div>
+  </div>
+
+  <div class="grid cols-2" style="margin-top:14px">
+    <div class="panel">
+      <h2>工程 × 時間帯 ヒートマップ（不良発生密度）</h2>
+      <p class="hint">色が濃いほど不良が集中。<b>加工工程の夜勤帯</b>に偏りをAIが指摘。</p>
+      <div id="heatmap"></div>
+    </div>
+    <div class="panel">
+      <h2>AIによる気づき</h2>
+      <p class="hint">分析から自動抽出した改善仮説。</p>
+      <ul class="alerts" id="insight-list"></ul>
+    </div>
+  </div>
+
+  <div class="footer">合成データによるデモ｜MIYABI Corporation — AIラストワンマイル提案</div>
+</div>
+
+<script src="../assets/charts.js"></script>
+<script>
+const rand = MChart.rng(70901);
+// 14日間の不良率（%）— 後半に上昇＋1日スパイク
+const days = Array.from({length:14},(_,i)=>i+1);
+let rate = days.map((d,i)=>{
+  let v = 1.6 + (rand()-.5)*0.5;
+  if(i>=9) v += (i-9)*0.25;     // 上昇トレンド
+  if(i===11) v += 1.8;          // 異常スパイク
+  return Math.round(v*100)/100;
+});
+const m = MChart.mean(rate), sd = MChart.std(rate);
+const UCL = Math.round((m+2*sd)*100)/100;
+const anomalies = rate.map((v,i)=>v>UCL?{i}:null).filter(Boolean);
+
+function renderRate(){
+  MChart.lineChart(document.getElementById('chart-rate'),{
+    labels: days.map(d=>'D'+d), yMin:0, yMax: Math.max(...rate)+1.2, yFmt:v=>v.toFixed(1),
+    bands:[{from:UCL,to:Math.max(...rate)+1.2,color:'rgba(255,107,107,.07)'}],
+    hLines:[{y:UCL,color:MChart.COL.bad,label:'管理限界 '+UCL+'%'},{y:m,color:MChart.COL.muted,label:'平均 '+m.toFixed(2)+'%'}],
+    series:[{data:rate,color:MChart.COL.accent2,fill:'rgba(54,214,179,.18)',width:2.4}],
+    anomalies
+  });
+}
+
+const defects = [
+  {name:'打痕傷', n:142, c:MChart.COL.bad},
+  {name:'寸法外れ', n:88, c:MChart.COL.warn},
+  {name:'異物付着', n:41, c:MChart.COL.accent},
+  {name:'印字かすれ', n:23, c:MChart.COL.accent},
+  {name:'その他', n:14, c:MChart.COL.muted},
+];
+function renderPareto(){
+  MChart.barChart(document.getElementById('chart-pareto'),{
+    labels: defects.map(d=>d.name), values: defects.map(d=>d.n), colors: defects.map(d=>d.c),
+    height:220, yFmt:v=>Math.round(v)
+  });
+}
+
+// ヒートマップ（工程 × 時間帯）
+const procs=['受入','加工','組立','検査','梱包'];
+const slots=['早朝','午前','午後','夕方','夜勤'];
+function renderHeatmap(){
+  const data = procs.map((p,pi)=> slots.map((s,si)=>{
+    let v = rand()*30;
+    if(pi===1 && si===4) v = 95;   // 加工×夜勤 ホットスポット
+    if(pi===1 && si>=3) v += 30;
+    return Math.min(100, Math.round(v));
+  }));
+  let html = '<table style="font-size:12px"><thead><tr><th></th>'+slots.map(s=>`<th style="text-align:center">${s}</th>`).join('')+'</tr></thead><tbody>';
+  data.forEach((row,pi)=>{
+    html += `<tr><td style="color:var(--muted)">${procs[pi]}</td>`+row.map(v=>{
+      const a = (v/100);
+      const bg = `rgba(255,107,107,${0.08+a*0.8})`;
+      return `<td style="text-align:center;background:${bg};border-radius:4px;color:${a>0.5?'#fff':'var(--muted)'}">${v}</td>`;
+    }).join('')+'</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('heatmap').innerHTML = html;
+}
+
+const insights = [
+  {level:'bad', t:'D12', m:'<b>打痕傷が管理限界を突破</b>。同日の加工工程・夜勤帯に集中。治具摩耗の可能性。'},
+  {level:'warn', t:'傾向', m:'直近5日で不良率が <b>+38%</b> の上昇トレンド。早期の工程点検を推奨。'},
+  {level:'ok', t:'示唆', m:'打痕傷の発生時刻が <b>夜勤帯に偏在</b>。照明・作業手順の見直しで約7割低減の余地。'},
+];
+function renderInsights(){
+  document.getElementById('insight-list').innerHTML = insights.map(a=>`<li class="${a.level}"><span class="t">${a.t}</span><span class="m">${a.m}</span></li>`).join('');
+}
+
+function refreshKPIs(){
+  const insp = 8200 + Math.round(rand()*400);
+  document.getElementById('k-insp').innerHTML = insp.toLocaleString()+' <small>個</small>';
+  document.getElementById('k-rate').innerHTML = rate[rate.length-1].toFixed(2)+' <small>%</small>';
+  document.getElementById('k-rate-t').textContent = '管理限界 '+UCL+'%';
+}
+
+renderRate(); renderPareto(); renderHeatmap(); renderInsights(); refreshKPIs();
+window.addEventListener('resize', ()=>{ r

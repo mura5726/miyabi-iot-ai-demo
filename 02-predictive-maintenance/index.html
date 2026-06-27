@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>予兆保全ダッシュボード | MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">予兆保全ダッシュボード <span class="pill live"><span class="dot"></span>LIVE</span></h1>
+  <p class="subtitle">
+    設備センサーの劣化トレンドから<b>故障時期を予測し、計画停止に置き換える</b>。突発停止による損失を未然に回避。
+    <span class="pill">取得：IoTセンサー</span><span class="pill">基盤：AWS</span><span class="pill">可視化：Kintone / BI</span><span class="pill">予測・分析：MIYABI</span>
+  </p>
+
+  <div class="kpis">
+    <div class="kpi ok"><div class="label">監視設備</div><div class="value">12 <small>台</small></div><div class="trend down">センサー正常</div></div>
+    <div class="kpi warn"><div class="label">要注意設備</div><div class="value" id="k-warn">2 <small>台</small></div><div class="trend up">健全度低下</div></div>
+    <div class="kpi bad"><div class="label">予測：故障まで</div><div class="value" id="k-rul">— <small>日</small></div><div class="trend up" id="k-rul-t">コンプレッサー#3</div></div>
+    <div class="kpi"><div class="label">推定回避コスト</div><div class="value" style="color:var(--accent-2)">¥4.8<small>M</small></div><div class="trend down">突発停止1回あたり</div></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="panel">
+      <h2>コンプレッサー#3 — 振動値トレンドと故障予測</h2>
+      <p class="hint">実測（実線）→ AI回帰予測（破線）。警報しきい値に到達する時点を残存寿命(RUL)として算出。</p>
+      <canvas id="chart-trend"></canvas>
+      <div class="ai-note">🧠 <b>AIのラストワンマイル：</b> センサー値を貯めるだけでなく、劣化の傾きを学習し「あと<span id="rul-inline">—</span>日で警報到達」を提示。計画保全に落とし込めます。</div>
+    </div>
+    <div class="panel">
+      <h2>設備別 健全度スコア</h2>
+      <p class="hint">複数センサー（振動・温度・電流）を統合スコア化。低い順に表示。</p>
+      <table>
+        <thead><tr><th>設備</th><th>健全度</th><th>残存寿命</th><th>状態</th></tr></thead>
+        <tbody id="dev-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid cols-1" style="margin-top:14px">
+    <div class="panel">
+      <h2>異常スコア（直近30日・全設備）</h2>
+      <p class="hint">マルチセンサー統合の異常スコア。バーが高い設備ほど故障リスク大。</p>
+      <canvas id="chart-anomaly" ></canvas>
+    </div>
+  </div>
+
+  <div class="footer">合成データによるデモ｜MIYABI Corporation — AIラストワンマイル提案</div>
+</div>
+
+<script src="../assets/charts.js"></script>
+<script>
+const rand = MChart.rng(424242);
+const THRESH = 100; // 警報しきい値（振動 mm/s 相当の指数）
+const histDays = 30, fcastDays = 18;
+
+// 実測：ゆるやかな上昇＋ノイズ＋直近の加速劣化
+let base = 52, slope0 = 0.9;
+const hist = [];
+for(let i=0;i<histDays;i++){
+  let v = base + slope0*i + (rand()-.5)*5;
+  if(i>20) v += (i-20)*1.6; // 劣化加速
+  hist.push(Math.round(v*10)/10);
+}
+// 直近の傾きで回帰外挿
+const recent = hist.slice(-12);
+const reg = MChart.linreg(recent);
+const lastIdx = recent.length-1;
+const future = [];
+for(let k=1;k<=fcastDays;k++){ future.push(Math.round((reg.predict(lastIdx+k))*10)/10); }
+// RUL = しきい値到達まで
+let rul = future.findIndex(v=>v>=THRESH);
+rul = rul<0 ? fcastDays+1 : rul+1;
+
+const series = hist.concat(future);
+const labels = series.map((_,i)=> i<histDays ? ('-'+(histDays-1-i)+'d') : ('+'+(i-histDays+1)+'d'));
+
+function renderTrend(){
+  MChart.lineChart(document.getElementById('chart-trend'), {
+    labels, yMin: 40, yMax: 130,
+    bands:[{from:THRESH,to:130,color:'rgba(255,107,107,.08)'}],
+    hLines:[{y:THRESH,color:MChart.COL.bad,label:'警報しきい値 100'}],
+    series:[{data: series, color: MChart.COL.warn, fill:'rgba(255,203,91,.18)', width:2.4, forecastFrom: histDays-1, dash:[6,5]}],
+    anomalies: [{i: histDays-1+rul, color: MChart.COL.bad}]
+  });
+}
+
+const devices = [
+  {name:'コンプレッサー#3', score: 38, rul: rul, st:'bad'},
+  {name:'ポンプ B-2', score: 56, rul: 22, st:'warn'},
+  {name:'モーター M-7', score: 71, rul: 41, st:'warn'},
+  {name:'コンベア C-1', score: 88, rul: 95, st:'ok'},
+  {name:'ファン F-4', score: 93, rul:120, st:'ok'},
+];
+function renderDevices(){
+  document.getElementById('dev-body').innerHTML = devices.map(d=>{
+    const cls = d.st==='bad'?'s-bad':d.st==='warn'?'s-warn':'s-ok';
+    const label = d.st==='bad'?'要保全':d.st==='warn'?'監視強化':'正常';
+    const col = d.score<50?'var(--bad)':d.score<75?'var(--warn)':'var(--ok)';
+    return `<tr>
+      <td>${d.name}</td>
+      <td style="width:150px"><div class="bar-cell"><i style="width:${d.score}%;background:${col}"></i></div> <span style="font-size:11px;color:var(--muted)">${d.score}</span></td>
+      <td>${d.rul}日</td>
+      <td><span class="status-dot ${cls}"></span>${label}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAnomaly(){
+  const labels = devices.map(d=>d.name.replace(/(.{6}).+/,'$1…'));
+  const values = devices.map(d=>Math.round(100-d.score + rand()*6));
+  const colors = devices.map(d=> d.st==='bad'?MChart.COL.bad : d.st==='warn'?MChart.COL.warn : MChart.COL.ok);
+  MChart.barChart(document.getElementById('chart-anomaly'), {labels, values, colors, yMax:80, height:200, yFmt:v=>Math.round(v)});
+}
+
+document.getElementById('k-rul').innerHTML = rul+' <small>日</small>';
+document.getElementById('rul-inline').textContent = rul;
+renderTrend(); renderDevices(); renderAnomaly();
+window.addEventListener('resize', ()=>{ 

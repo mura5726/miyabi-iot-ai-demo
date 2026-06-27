@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFID工程管理ダッシュボード | MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">RFID工程管理ダッシュボード <span class="pill live"><span class="dot"></span>LIVE</span></h1>
+  <p class="subtitle">
+    製造ラインのRFIDで取得した工程通過データを、<b>進捗の可視化＋滞留・遅延の自動検知</b>まで一気通貫で。
+    <span class="pill">取得：RFID / IoT</span><span class="pill">基盤：AWS</span><span class="pill">可視化：Kintone / BI</span><span class="pill">分析・検知：MIYABI</span>
+  </p>
+
+  <div class="kpis">
+    <div class="kpi ok"><div class="label">稼働ライン</div><div class="value" id="k-lines">4 <small>/4</small></div><div class="trend down">全ライン稼働中</div></div>
+    <div class="kpi"><div class="label">本日処理数</div><div class="value" id="k-units">0 <small>個</small></div><div class="trend" id="k-units-t">—</div></div>
+    <div class="kpi warn"><div class="label">平均サイクルタイム</div><div class="value" id="k-ct">— <small>秒</small></div><div class="trend" id="k-ct-t">標準比</div></div>
+    <div class="kpi bad"><div class="label">滞留アラート</div><div class="value" id="k-alerts">0 <small>件</small></div><div class="trend up" id="k-alerts-t">AI検知</div></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="panel">
+      <h2>時間帯別スループット（実績 vs 標準）</h2>
+      <p class="hint">標準ライン（破線）を下回り、かつ統計的に有意な落ち込みをAIが異常としてマーキング（赤点）。</p>
+      <canvas id="chart-throughput"></canvas>
+      <div class="ai-note">🧠 <b>AIのラストワンマイル：</b> 単なる本数カウントではなく、直近の変動から「想定より◯%遅い」を判定し、滞留が顧客影響になる前に通知します。</div>
+    </div>
+    <div class="panel">
+      <h2>滞留・遅延アラート（AI検知）</h2>
+      <p class="hint">工程通過間隔の異常を検知した順に表示。</p>
+      <ul class="alerts" id="alert-list"></ul>
+    </div>
+  </div>
+
+  <div class="grid cols-1" style="margin-top:14px">
+    <div class="panel">
+      <h2>工程別ステータス</h2>
+      <p class="hint">RFIDタグの通過実績から各工程の進捗・サイクルタイム・滞留判定をリアルタイム算出。</p>
+      <table>
+        <thead><tr><th>工程</th><th>進捗</th><th>仕掛数</th><th>サイクルタイム</th><th>標準比</th><th>状態</th></tr></thead>
+        <tbody id="stage-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">合成データによるデモ｜MIYABI Corporation — AIラストワンマイル提案</div>
+</div>
+
+<script src="../assets/charts.js"></script>
+<script>
+const rand = MChart.rng(20260709);
+const hours = ['8','9','10','11','12','13','14','15','16','17'];
+const STANDARD = 120; // 標準スループット/時
+// 実績スループット生成（昼に落ち込み、午後に一度異常）
+let throughput = hours.map((h,i)=>{
+  let base = STANDARD + (rand()-.5)*16;
+  if(i===4) base -= 38;        // 昼休み前後の落ち込み
+  if(i===7) base -= 55;        // 異常（設備滞留）
+  return Math.max(40, Math.round(base));
+});
+
+// 異常検知：標準を下回り、かつ z-score が閾値超
+function detectAnomalies(arr){
+  const m = MChart.mean(arr), sd = MChart.std(arr);
+  const out=[];
+  arr.forEach((v,i)=>{ if(v < STANDARD*0.8 && (m-v)/sd > 0.9) out.push(i); });
+  return out;
+}
+
+const stages = [
+  {name:'受入・タグ付与', cap:1.00, ct:42, std:40},
+  {name:'加工', cap:0.82, ct:121, std:95},   // 滞留
+  {name:'組立', cap:0.74, ct:88, std:90},
+  {name:'検査', cap:0.69, ct:64, std:60},
+  {name:'梱包・出荷', cap:0.66, ct:38, std:38},
+];
+
+let alerts = [];
+function pushAlert(level, time, msg){
+  alerts.unshift({level,time,msg}); if(alerts.length>12) alerts.pop();
+  const ul = document.getElementById('alert-list');
+  ul.innerHTML = alerts.map(a=>`<li class="${a.level}"><span class="t">${a.time}</span><span class="m">${a.msg}</span></li>`).join('');
+}
+
+function renderChart(){
+  const an = detectAnomalies(throughput).map(i=>({i, series:0}));
+  MChart.lineChart(document.getElementById('chart-throughput'), {
+    labels: hours.map(h=>h+'時'),
+    yMin: 0, yMax: 170, yFmt: v=>Math.round(v),
+    bands: [{from:0,to:STANDARD*0.8, color:'rgba(255,107,107,.06)'}],
+    hLines: [{y:STANDARD, color:MChart.COL.muted, label:'標準 120/時'}],
+    series: [{data: throughput, color: MChart.COL.accent, fill:'rgba(77,163,255,.28)', width:2.4}],
+    anomalies: an
+  });
+}
+
+function renderStages(){
+  const tb = document.getElementById('stage-body');
+  tb.innerHTML = stages.map(s=>{
+    const ratio = Math.round(s.ct/s.std*100);
+    const bad = ratio>=120, warn = ratio>=108;
+    const cls = bad?'s-bad':warn?'s-warn':'s-ok';
+    const label = bad?'滞留':warn?'やや遅延':'正常';
+    const wip = Math.round(40*s.cap + rand()*8);
+    return `<tr>
+      <td>${s.name}</td>
+      <td style="width:160px"><div class="bar-cell"><i style="width:${Math.round(s.cap*100)}%"></i></div></td>
+      <td>${wip}</td>
+      <td>${s.ct}秒</td>
+      <td class="${bad?'up':warn?'up':'down'}">${ratio}%</td>
+      <td><span class="status-dot ${cls}"></span>${label}</td>
+    </tr>`;
+  }).join('');
+}
+
+// 初期描画 + ライブ更新（デモ用に数秒ごとに変動）
+function refreshKPIs(){
+  const total = throughput.reduce((s,v)=>s+v,0);
+  document.getElementById('k-units').innerHTML = total.toLocaleString()+' <small>個</small>';
+  const avgCt = Math.round(MChart.mean(stages.map(s=>s.ct)));
+  const stdCt = Math.round(MChart.mean(stages.map(s=>s.std)));
+  document.getElementById('k-ct').innerHTML = avgCt+' <small>秒</small>';
+  document.getElementById('k-ct-t').innerHTML = '標準比 '+Math.round(avgCt/stdCt*100)+'%';
+  const aCount = detectAnomalies(throughput).length + stages.filter(s=>s.ct/s.std>=1.2).length;
+  document.getElementById('k-alerts').innerHTML = aCount+' <small>件</small>';
+  document.getElementById('k-units-t').textContent = '前日比 +'+(2+Math.round(rand()*5))+'%';
+}
+
+function init(){
+  renderChart(); renderStages(); refreshKPIs();
+  pushAlert('bad','17:02','<b>加工工程</b>でサイクルタイムが標準比127%。滞留が発生しています（推定原因：設備チョコ停）。');
+  pushAlert('warn','12:10','<b>受入→加工</b>の通過間隔が増加。昼勤交代に伴う一時的な遅延。');
+  pushAlert('ok','08:00','全ライン稼働開始。RFID通過データの取得正常。');
+}
+init();
+
+// ライブ感の演出
+let tick=0;
+setInterval(()=>{
+  tick++;
+  throughput = throughput.map((v,i)=> i===throughput.length-1 ? v : Math.max(40, Math.round(v + (rand()-.5)*6)));
+  // 末尾を直近実測として揺らす
+  throughput[throughput.length-1] = Math.max(35, Math.round(throughput[throughput.length-1] + (rand()-.5)*10));
+  renderChart(); refreshKPIs();
+  if(tick%4===0){
+    const t = new Date(); const hh=String(t.getHours()).padStart(2,'0'), mm=String(t.getMinutes()).padStart(2,'0');
+    pushAlert('warn', `${hh}:${mm}`, '<b>検査工程</b>の仕掛数が増加傾向。15分後に滞留しきい値到達と予測。');
+  }
+}, 3500);
+
+window.addEventLi
