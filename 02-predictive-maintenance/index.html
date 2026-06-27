@@ -122,4 +122,7 @@ function renderAnomaly(){
 document.getElementById('k-rul').innerHTML = rul+' <small>日</small>';
 document.getElementById('rul-inline').textContent = rul;
 renderTrend(); renderDevices(); renderAnomaly();
-window.addEventListener('resize', ()=>{ 
+window.addEventListener('resize', ()=>{ renderTrend(); renderAnomaly(); });
+</script>
+</body>
+</html>
