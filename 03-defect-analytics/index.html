@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AIカメラ検品 不良傾向分析 | AI Solutions</title>
+<title>AIカメラ検品 不良傾向分析 | AI IoT Dashboard</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><span class="ea">AI Solutions</span></div>
+    <div class="brand"><span class="ea">AI IoT Dashboard</span></div>
     <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
   </div>
 
@@ -134,4 +134,7 @@ function refreshKPIs(){
 }
 
 renderRate(); renderPareto(); renderHeatmap(); renderInsights(); refreshKPIs();
-window.addEventListener('resize', ()=>{ r
+window.addEventListener('resize', ()=>{ renderRate(); renderPareto(); });
+</script>
+</body>
+</html>
