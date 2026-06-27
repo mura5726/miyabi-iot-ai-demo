@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>対話型BI（自然言語でセンサーデータに質問）| MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .ask { display:flex; gap:10px; margin: 6px 0 12px; }
+  .ask input { flex:1; background: var(--panel-2); border:1px solid var(--line); border-radius: 12px; color: var(--text); padding: 13px 16px; font-size: 15px; }
+  .ask input:focus { outline:none; border-color: var(--accent); }
+  .ask button { background: var(--accent); color:#04111f; border:none; border-radius:12px; padding:0 20px; font-weight:700; font-size:14px; cursor:pointer; }
+  .ask button:hover { filter:brightness(1.08); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .chip { font-size:12px; padding:7px 12px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--muted); cursor:pointer; }
+  .chip:hover { border-color: var(--accent); color:#fff; }
+  .interp { font-size:12px; color:var(--muted); margin-bottom:10px; min-height:18px; }
+  .interp .tg { display:inline-block; background:var(--panel-2); border:1px solid var(--line); border-radius:999px; padding:2px 9px; margin-right:6px; color:var(--text); }
+  .answer { font-size:15px; line-height:1.7; }
+  .answer b { color:#fff; }
+  .answer .hi { color: var(--accent-2); font-weight:700; }
+  .typing { color: var(--muted); font-size:13px; }
+  .muted-s { color: var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">対話型BI <span class="pill">自然言語でセンサーデータに質問</span></h1>
+  <p class="subtitle">ダッシュボードを「見る」から「聞く」へ。日本語で質問すると、AIが意図を解釈して<b>グラフ＋要約</b>で即答します。<span class="pill">基盤：AWS</span><span class="pill">連携：Kintone / BI</span></p>
+
+  <div class="ask">
+    <input id="q" type="text" placeholder="例）ライン別の不良率を比較して / 振動の推移は？ / 異常があった項目は？" autocomplete="off">
+    <button id="send">質問する</button>
+  </div>
+  <div class="chips" id="chips"></div>
+
+  <div class="grid cols-2">
+    <div class="panel">
+      <h2 id="chart-title">分析結果</h2>
+      <p class="interp" id="interp">質問を入力するか、上のサンプルをクリックしてください。</p>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="panel">
+      <h2>AIの回答</h2>
+      <p class="hint">意図解釈 → 集計 → 要約までを自動生成。</p>
+      <div class="answer" id="answer"><span class="muted-s">ここに回答が表示されます。</span></div>
+      <div class="ai-note" style="margin-top:14px">🧠 <b>UI/UX：</b> 自然言語クエリ（NL2Query）→ 自動でグラフ種別を選択 → 一言サマリ。フォローアップ質問でそのまま深掘りできます。</div>
+    </div>
+  </div>
+
+  <div class="footer">合成データによるデモ｜MIYABI Corporation — IoTセンサー活用 × 対話型BI</div>
+</div>
+
+<script src="../assets/charts.js"></script>
+<script>
+const rand = MChart.rng(31415);
+const DAYS = 14;
+const lines = ['ラインA','ラインB','ラインC','ラインD'];
+const dayLabels = Array.from({length:DAYS},(_,i)=>'D'+(i+1));
+// 指標メタ
+const metrics = {
+  temp:   {label:'温度', unit:'℃', base:[42,45,40,52], amp:3, hint:'設備温度'},
+  vib:    {label:'振動', unit:'mm/s', base:[2.1,2.6,2.0,4.2], amp:.5, hint:'振動値'},
+  util:   {label:'稼働率', unit:'%', base:[88,82,90,76], amp:4, hint:'稼働率'},
+  defect: {label:'不良率', unit:'%', base:[1.4,2.3,1.1,2.0], amp:.5, hint:'不良率'},
+  output: {label:'生産数', unit:'個', base:[1200,980,1320,1050], amp:90, hint:'生産数'},
+  power:  {label:'消費電力', unit:'kWh', base:[210,240,200,330], amp:18, hint:'消費電力'},
+};
+// データ生成 data[metric][lineIdx] = [DAYS]
+const data = {};
+Object.keys(metrics).forEach(mk=>{
+  const m = metrics[mk]; data[mk] = m.base.map((b,li)=>{
+    return Array.from({length:DAYS},(_,d)=>{
+      let v = b + (rand()-.5)*m.amp*2 + (mk==='output'? Math.sin(d/3)*m.amp*0.6 : 0);
+      // ラインDに後半の異常注入（振動・温度・不良）
+      if(li===3 && d>=10 && (mk==='vib'||mk==='temp'||mk==='defect')) v *= 1.35;
+      return Math.round(v*100)/100;
+    });
+  });
+});
+
+const COLORS = [MChart.COL.accent, MChart.COL.accent2, MChart.COL.warn, '#b78bff'];
+const $=id=>document.getElementById(id);
+
+// ---- 簡易 自然言語パーサ ----
+function parse(q){
+  q = q.toLowerCase();
+  let metric=null;
+  const mmap={temp:['温度','おんど'],vib:['振動','しんどう'],util:['稼働','稼働率'],defect:['不良','不良率','歩留'],output:['生産','出来高','産出','個数','数量'],power:['電力','消費電力','電気']};
+  for(const k in mmap){ if(mmap[k].some(w=>q.includes(w))){ metric=k; break; } }
+  // 期間
+  let days=DAYS, periodLabel='直近14日';
+  if(/今日|本日|最新|きょう/.test(q)){ days=1; periodLabel='最新'; }
+  else if(/先週|7日|一週間|1週間/.test(q)){ days=7; periodLabel='直近7日'; }
+  // ビュー
+  let view='trend';
+  if(/比較|くらべ|別|ごと|ランキング|ランク/.test(q)) view='compare';
+  if(/最も|一番|最大|ピーク|トップ|高い|多い/.test(q)) view='top';
+  if(/平均|アベレージ|合計/.test(q)) view='agg';
+  if(/異常|おかしい|問題|アラート|急増|スパイク/.test(q)) view='anomaly';
+  // ライン指定
+  let lineIdx=-1; ['a','b','c','d'].forEach((c,i)=>{ if(q.includes('ライン'+c)||q.includes('ライン'+'abcd'[i])) lineIdx=i; });
+  ['ａ','ｂ','ｃ','ｄ'].forEach((c,i)=>{ if(q.includes('ライン'+c)) lineIdx=i; });
+  return {metric, days, periodLabel, view, lineIdx};
+}
+
+function zAnomalies(arr){ const m=MChart.mean(arr), sd=MChart.std(arr)||1; return arr.map((v,i)=>Math.abs(v-m)/sd>1.6?i:-1).filter(i=>i>=0); }
+
+function answer(q){
+  const p = parse(q);
+  // 異常検知ビューは指標未指定でも可
+  if(p.view==='anomaly'){ return renderAnomaly(p,q); }
+  if(!p.metric){ p.metric='vib'; } // デフォルト
+  const m = metrics[p.metric];
+  const from = DAYS - p.days;
+  const slice = a=>a.slice(from);
+  const labels = dayLabels.slice(from);
+
+  $('interp').innerHTML = `解釈: <span class="tg">指標：${m.label}</span><span class="tg">期間：${p.periodLabel}</span><span class="tg">表示：${({trend:'推移',compare:'ライン比較',top:'ランキング',agg:'集計'})[p.view]}</span>`;
+
+  if(p.view==='compare'||p.view==='top'){
+    const vals = data[p.metric].map(arr=>Math.round(MChart.mean(slice(arr))*100)/100);
+    const maxIdx = vals.indexOf(Math.max(...vals));
+    const minIdx = vals.indexOf(Math.min(...vals));
+    const colors = vals.map((_,i)=> i===maxIdx?MChart.COL.bad:COLORS[i]);
+    $('chart-title').textContent = `${m.label}：ライン別${p.view==='top'?'ランキング':'比較'}（${p.periodLabel}平均）`;
+    MChart.barChart($('chart'),{labels:lines, values:vals, colors, height:260, yFmt:v=> p.metric==='output'?Math.round(v):v.toFixed(1)});
+    const worst = lines[maxIdx], best = lines[minIdx];
+    $('answer').innerHTML = `${p.periodLabel}の<b>${m.label}</b>を比較すると、最も高いのは <span class="hi">${worst}（${vals[maxIdx]}${m.unit}）</span>、最も低いのは <b>${best}（${vals[minIdx]}${m.unit}）</b>です。`
+      + (['vib','temp','defect','power'].includes(p.metric)? ` ${worst}は他ラインを大きく上回っており、点検・要因分析を推奨します。`:` ${worst}が好調です。`);
+    return;
+  }
+  if(p.view==='agg'){
+    const all = data[p.metric].flatMap(slice);
+    const avg = Math.round(MChart.mean(all)*100)/100;
+    const vals = data[p.metric].map(arr=>Math.round(MChart.mean(slice(arr))*100)/100);
+    $('chart-title').textContent = `${m.label}：ライン別平均（${p.periodLabel}）`;
+    MChart.barChart($('chart'),{labels:lines, values:vals, colors:COLORS, height:260, yFmt:v=> p.metric==='output'?Math.round(v):v.toFixed(1)});
+    $('answer').innerHTML = `${p.periodLabel}の<b>${m.label}</b>の全ライン平均は <span class="hi">${avg}${m.unit}</span> です。ライン別の内訳を右のグラフに表示しました。`;
+    return;
+  }
+  // trend
+  $('chart-title').textContent = `${m.label}の推移（${p.periodLabel}）`;
+  let series, an=[];
+  if(p.lineIdx>=0){
+    const arr = slice(data[p.metric][p.lineIdx]);
+    series=[{data:arr, color:COLORS[p.lineIdx], fill:'rgba(77,163,255,.18)', width:2.4}];
+    an = zAnomalies(arr).map(i=>({i}));
+    $('interp').innerHTML += `<span class="tg">対象：${lines[p.lineIdx]}</span>`;
+    const trend = arr[arr.length-1]-arr[0];
+    $('answer').innerHTML = `${lines[p.lineIdx]} の<b>${m.label}</b>は ${p.periodLabel}で ${trend>=0?'<span class="hi">上昇</span>':'<b>低下</b>'}（${arr[0]}→${arr[arr.length-1]}${m.unit}）。`
+      + (an.length? ` うち${an.length}点で統計的な異常を検知しました。`:` 大きな異常は見られません。`);
+  } else {
+    // 全ライン平均
+    const avgArr = labels.map((_,d)=> Math.round(MChart.mean(data[p.metric].map(arr=>slice(arr)[d]))*100)/100);
+    series=[{data:avgArr, color:MChart.COL.accent, fill:'rgba(77,163,255,.18)', width:2.4}];
+    an = zAnomalies(avgArr).map(i=>({i}));
+    const trend = avgArr[avgArr.length-1]-avgArr[0];
+    $('answer').innerHTML = `全ライン平均の<b>${m.label}</b>は ${p.periodLabel}で ${trend>=0?'<span class="hi">上昇傾向</span>':'<b>低下傾向</b>'}（${avgArr[0]}→${avgArr[avgArr.length-1]}${m.unit}）。`
+      + (an.length? ` ${an.length}点で異常を検知。ライン別で深掘りできます。`:` 安定しています。`);
+  }
+  MChart.lineChart($('chart'),{labels, series, anomalies:an, yFmt:v=> p.metric==='output'?Math.round(v):v.toFixed(1), height:260});
+}
+
+function renderAnomaly(p,q){
+  $('interp').innerHTML = `解釈: <span class="tg">表示：異常検知</span><span class="tg">期間：直近</span><span class="tg">対象：全指標 × 全ライン</span>`;
+  // 全指標×全ラインでz-score最大の系列を探す
+  let best={score:0};
+  Object.keys(metrics).forEach(mk=>{ data[mk].forEach((arr,li)=>{
+    const m=MChart.mean(arr), sd=MChart.std(arr)||1; const last=arr[arr.length-1]; const z=Math.abs(last-m)/sd;
+    if(z>best.score) best={score:z, mk, li, arr};
+  });});
+  const m=metrics[best.mk];
+  $('chart-title').textContent = `異常検知：${lines[best.li]} の ${m.label}`;
+  const an=zAnomalies(best.arr).map(i=>({i,color:MChart.COL.bad}));
+  MChart.lineChart($('chart'),{labels:dayLabels, series:[{data:best.arr,color:MChart.COL.bad,fill:'rgba(255,107,107,.16)',width:2.4}], anomalies:an, yFmt:v=>v.toFixed(1), height:260});
+  // 他の上位異常も列挙
+  const ranks=[];
+  Object.keys(metrics).forEach(mk=>{ data[mk].forEach((arr,li)=>{ const mm=MChart.mean(arr),sd=MChart.std(arr)||1; ranks.push({mk,li,z:Math.abs(arr[arr.length-1]-mm)/sd}); });});
+  ranks.sort((a,b)=>b.z-a.z);
+  const top3=ranks.slice(0,3).map(r=>`<b>${lines[r.li]}の${metrics[r.mk].label}</b>`).join('、');
+  $('answer').innerHTML = `直近データで最も顕著な異常は <span class="hi">${lines[best.li]}の${m.label}</span>（z=${best.score.toFixed(1)}）です。注目すべき上位は ${top3}。原因工程の切り分け分析に進めます。`;
+}
+
+// サンプル質問
+const samples = ['ライン別の不良率を比較して','振動の推移は？','消費電力が一番高い設備は？','異常があった項目は？','稼働率の平均は？','ラインDの温度の推移'];
+$('chips').innerHTML = samples.map(s=>`<span class="chip">${s}</span>`).join('');
+$('chips').querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{ $('q').value=c.textContent; ask(); }));
+
+function ask(){ const q=$('q').value.trim(); if(!q) return;
+  $('answer').innerHTML='<span class="typing">AIが解釈しています…</span>';
+  setTimeout(()=>answer(q), 280);
+}
+$('send').addEventListener('click', ask);
+$('q').addEventListener('keydown', e=>{ if(e.key==='Enter') ask(); });
+
+// 初期表示
+$('q').value='ライン別の不良率を比較して'; answer($('q').value);
+window.addEventListener('resize', ()=>answer($('q').value||'振動の推移は？'));
+</script>
+</body>
+</html>

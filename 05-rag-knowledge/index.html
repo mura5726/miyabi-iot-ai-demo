@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生成AI / RAG 社内ナレッジ検索 | MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .chat { display:flex; flex-direction:column; gap:14px; min-height:320px; max-height:480px; overflow:auto; padding-right:4px; }
+  .msg { max-width:88%; }
+  .msg.user { align-self:flex-end; background:var(--accent); color:#04111f; padding:10px 14px; border-radius:14px 14px 4px 14px; font-size:14px; }
+  .msg.bot { align-self:flex-start; }
+  .msg.bot .bubble { background:var(--panel-2); border:1px solid var(--line); padding:12px 14px; border-radius:14px 14px 14px 4px; font-size:14px; line-height:1.7; }
+  .msg.bot .bubble b { color:#fff; }
+  .sources { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .src { background:#0e1626; border:1px solid var(--line); border-left:3px solid var(--accent2,#36d6b3); border-radius:8px; padding:8px 10px; font-size:12px; }
+  .src .st { display:flex; justify-content:space-between; gap:8px; color:var(--muted); }
+  .src .st .doc { color:var(--accent); font-weight:600; }
+  .src .sn { color:var(--text); margin-top:3px; opacity:.85; }
+  .rel { font-size:10px; color:var(--accent-2); }
+  .typing { color:var(--muted); font-size:13px; }
+  .ask { display:flex; gap:10px; margin-top:14px; }
+  .ask input { flex:1; background: var(--panel-2); border:1px solid var(--line); border-radius:12px; color:var(--text); padding:12px 16px; font-size:15px; }
+  .ask input:focus { outline:none; border-color:var(--accent); }
+  .ask button { background:var(--accent); color:#04111f; border:none; border-radius:12px; padding:0 20px; font-weight:700; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px; }
+  .chip { font-size:12px; padding:7px 12px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--muted); cursor:pointer; }
+  .chip:hover { border-color:var(--accent); color:#fff; }
+  .kblist { font-size:12px; color:var(--muted); }
+  .kblist li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">生成AI / RAG 社内ナレッジ検索 <span class="pill">設備マニュアル・保全手順</span></h1>
+  <p class="subtitle">旧来のFAQボットの先へ。社内文書を横断検索し、<b>出典つきで回答</b>。根拠が常に確認できます。<span class="pill">基盤：AWS</span><span class="pill">技術：LLM＋RAG</span></p>
+
+  <div class="grid cols-2">
+    <div class="panel">
+      <h2>ナレッジアシスタント</h2>
+      <p class="hint">設備保全・IoT運用に関する質問にお答えします。</p>
+      <div class="chat" id="chat"></div>
+      <div class="chips" id="chips"></div>
+      <div class="ask">
+        <input id="q" type="text" placeholder="例）コンプレッサーの異音がするときの対処は？" autocomplete="off">
+        <button id="send">質問</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>参照ナレッジベース</h2>
+      <p class="hint">RAGが検索対象とする社内文書（デモ用）。</p>
+      <ul class="kblist" id="kblist"></ul>
+      <div class="ai-note" style="margin-top:10px">🧠 <b>UI/UX：</b> 回答には必ず <b>出典カード</b>（文書名・該当箇所・関連度）を添付。ハルシネーションを抑え、「どの文書から答えたか」を即確認できます。</div>
+    </div>
+  </div>
+
+  <div class="footer">合成データによるデモ｜MIYABI Corporation — 生成AI / RAG ナレッジ検索</div>
+</div>
+
+<script>
+// ---- デモ用ナレッジベース ----
+const KB = [
+  {id:'D1', title:'コンプレッサー保全マニュアル', section:'4.2 異音・異常振動への対処',
+   keywords:['コンプレッサー','異音','音','振動','うるさい','対処','故障'],
+   snippet:'異音・異常振動を検知した場合、まず負荷を下げ、ベアリングの摩耗と取付ボルトの緩みを点検する。振動値が4.0mm/sを超える状態が継続する場合は運転を停止し保全課へ連絡する。',
+   answer:'コンプレッサーの異音時は、①まず負荷を下げ、②ベアリングの摩耗と取付ボルトの緩みを点検します。振動値が <b>4.0mm/s 超</b>の状態が続く場合は運転を停止し、保全課へ連絡してください。'},
+  {id:'D2', title:'予兆保全 設定ガイド', section:'3. しきい値の決め方',
+   keywords:['予兆','予兆保全','しきい値','閾値','設定','アラート','警報','基準'],
+   snippet:'しきい値は平常運転時の平均＋2σを警告（黄）、平均＋3σを警報（赤）とするのを基本とする。設備ごとに過去90日の実測から自動算出し、月次で見直す。',
+   answer:'予兆保全のしきい値は、平常時の <b>平均＋2σを警告（黄）／平均＋3σを警報（赤）</b> とするのが基本です。設備ごとに過去90日の実測から自動算出し、月次で見直します。'},
+  {id:'D3', title:'設備点検基準書', section:'2.1 点検周期',
+   keywords:['点検','周期','頻度','いつ','定期','スケジュール'],
+   snippet:'日常点検は始業時に毎日。定期点検は回転機が月1回、電装系が3か月に1回。重要設備は稼働2000時間ごとにオーバーホールを実施する。',
+   answer:'点検周期は、<b>日常点検＝毎日（始業時）</b>、定期点検は<b>回転機が月1回・電装系が3か月に1回</b>です。重要設備は稼働2000時間ごとにオーバーホールを行います。'},
+  {id:'D4', title:'IoTセンサー運用手順', section:'5. 通信断・オフライン時の対応',
+   keywords:['センサー','iot','オフライン','通信','切れ','つながらない','データ','欠測'],
+   snippet:'センサーがオフラインになった場合、ゲートウェイの再起動とネットワーク疎通を確認。復旧まではエッジ側にデータをバッファリングし、復旧後に自動同期する。10分以上の欠測はアラート対象。',
+   answer:'センサーがオフラインになったら、①ゲートウェイを再起動し②ネットワーク疎通を確認します。復旧まではエッジ側にデータをバッファリングし、復旧後に自動同期されます。<b>10分以上の欠測はアラート対象</b>です。'},
+  {id:'D5', title:'不良対応フロー / FAQ', section:'Q. 不良率が急に上がったら',
+   keywords:['不良','不良率','上がった','急増','品質','原因','増えた'],
+   snippet:'不良率が管理限界を超えた場合、まず発生工程と時間帯を特定する。治具摩耗・材料ロット・作業者交代の3点を優先確認。AIカメラの不良傾向分析で原因の切り分けを行う。',
+   answer:'不良率が急上昇したら、まず<b>発生工程と時間帯を特定</b>します。優先確認は <b>①治具摩耗 ②材料ロット ③作業者交代</b> の3点。AIカメラの不良傾向分析で原因を切り分けます。'},
+  {id:'D6', title:'安全衛生規程', section:'6. 夜勤帯の作業',
+   keywords:['安全','夜勤','深夜','照明','作業','規程','ルール'],
+   snippet:'夜勤帯は照度を昼勤と同等に保ち、単独での回転機点検を禁止する。2名以上での作業とし、疲労による品質低下を防ぐため2時間ごとに小休止を設ける。',
+   answer:'夜勤帯は<b>照度を昼勤と同等</b>に保ち、回転機の単独点検は禁止（2名以上）です。疲労による品質低下を防ぐため、<b>2時間ごとに小休止</b>を設けます。'},
+];
+
+const $=id=>document.getElementById(id);
+$('kblist').innerHTML = KB.map(d=>`<li>📄 <b style="color:var(--text)">${d.title}</b><br><span>${d.section}</span></li>`).join('');
+
+// ---- 簡易RAG：キーワードスコアで検索 ----
+function retrieve(q){
+  const text=q.toLowerCase();
+  const scored = KB.map(d=>{
+    let s=0; d.keywords.forEach(k=>{ if(text.includes(k.toLowerCase())) s+=1; });
+    // タイトル語の部分一致も加点
+    return {d, s};
+  }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  return scored;
+}
+
+function addUser(t){ const el=document.createElement('div'); el.className='msg user'; el.textContent=t; $('chat').appendChild(el); scroll(); }
+function addBot(html){ const el=document.createElement('div'); el.className='msg bot'; el.innerHTML=html; $('chat').appendChild(el); scroll(); return el; }
+function scroll(){ const c=$('chat'); c.scrollTop=c.scrollHeight; }
+
+function respond(q){
+  const hits = retrieve(q);
+  const thinking = addBot('<div class="bubble"><span class="typing">社内文書を検索しています…</span></div>');
+  setTimeout(()=>{
+    if(!hits.length){
+      thinking.innerHTML='<div class="bubble">該当する社内文書が見つかりませんでした。別の言い回しでお試しください（例：点検、しきい値、センサー、不良 など）。</div>';
+      scroll(); return;
+    }
+    const top = hits.slice(0, Math.min(3,hits.length));
+    const maxS = top[0].s;
+    const ans = top[0].d.answer;
+    const srcHtml = top.map(h=>{
+      const rel = Math.round(40 + (h.s/maxS)*55);
+      return `<div class="src"><div class="st"><span class="doc">📄 ${h.d.title}</span><span class="rel">関連度 ${rel}%</span></div><div class="st"><span>${h.d.section}</span></div><div class="sn">${h.d.snippet}</div></div>`;
+    }).join('');
+    thinking.innerHTML = `<div class="bubble">${ans}</div><div class="sources">${srcHtml}</div>`;
+    scroll();
+  }, 420);
+}
+
+const samples=['コンプレッサーの異音がするときの対処は？','予兆保全のしきい値はどう決める？','点検の周期を教えて','センサーがオフラインになったら？','不良率が急に上がったときは？'];
+$('chips').innerHTML = samples.map(s=>`<span class="chip">${s}</span>`).join('');
+$('chips').querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{ $('q').value=c.textContent; ask(); }));
+
+function ask(){ const q=$('q').value.trim(); if(!q) return; addUser(q); $('q').value=''; respond(q); }
+$('send').addEventListener('click', ask);
+$('q').addEventListener('keydown', e=>{ if(e.key==='Enter') ask(); });
+
+// 初期メッセージ
+addBot('<div class="bubble">こんにちは。設備保全・IoT運用のナレッジアシスタントです。下のサンプルから選ぶか、質問を入力してください。<br><span class="kblist">回答には必ず出典を表示します。</span></div>');
+</script>
+</body>
+</html>
