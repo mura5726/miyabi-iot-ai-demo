@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI技術メニュー（提案カタログ）| MIYABI AI Solutions</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .lead { color: var(--muted); max-width: 820px; font-size: 14px; }
+  .menu { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top: 18px; }
+  .item { background: var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); display:flex; flex-direction:column; }
+  .item .head { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .item .ic { font-size:22px; }
+  .item h3 { margin:0; font-size:16px; }
+  .item .sub { font-size:12px; color:var(--muted); margin:0 0 12px; }
+  .row { padding:10px 0; border-top:1px solid var(--line); }
+  .row .k { font-size:11px; letter-spacing:.06em; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .row .v { font-size:13px; margin-top:3px; }
+  .k .badge { font-size:10px; padding:1px 7px; border-radius:999px; }
+  .b-gap { background:rgba(255,107,107,.14); color:#ffb4b4; }
+  .b-ai  { background:rgba(77,163,255,.16); color:#bcdcff; }
+  .b-ux  { background:rgba(54,214,179,.16); color:#a9efdd; }
+  .tags { margin-top:6px; }
+  .tags span { display:inline-block; font-size:10px; padding:2px 8px; border-radius:999px; background:var(--panel-2); border:1px solid var(--line); color:var(--muted); margin:2px 4px 0 0;}
+  .why { background:#0e1626; border:1px dashed var(--line); border-radius:12px; padding:14px 16px; margin-top:16px; font-size:13px; color:var(--muted); }
+  .why b { color: var(--accent-2); }
+  @media(max-width:900px){ .menu{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
+  </div>
+
+  <h1 class="page-title">AI技術メニュー（提案カタログ）</h1>
+  <p class="subtitle">既存のAIラインナップで手薄な領域を、MIYABIが <b>AI技術そのもの ＋ UI/UX</b> のセットで補完。新規・既存クライアントへの追加提案に。</p>
+  <p class="lead">
+    画像認識・チャットボット・RPA・IoT・基礎BIは「点」では揃っていても、<b>生成AI・自然言語での分析・高度な予測・音声/エージェント</b>は手つかずのことが多い領域です。
+    ここをモデルだけでなく「使える画面」まで仕上げて届けるのがMIYABIの差別化です。
+  </p>
+
+  <div class="why">🧭 <b>共通の型：</b> ①既存の何を補うか（補完ポイント）→ ②どんなAI技術か → ③どう"使える"UI/UXにするか。すべて <b>AWS基盤上に構築・Kintone等と連携</b>でき、既存の仕組みを壊さず上乗せできます。</div>
+
+  <div class="menu">
+
+    <div class="item">
+      <div class="head"><span class="ic">💬</span><h3>生成AI / RAG 社内ナレッジアシスタント</h3></div>
+      <p class="sub">旧型FAQチャットボットの“その先”</p>
+      <div class="row"><div class="k"><span class="badge b-gap">補完</span>手薄な点</div><div class="v">既存チャットボットは決め打ちFAQ止まり。社内マニュアル・図面・過去案件を横断して答えられない。</div></div>
+      <div class="row"><div class="k"><span class="badge b-ai">AI技術</span></div><div class="v">LLM＋RAG（埋め込み＋ベクトル検索）。出典付き回答、ハルシネーション抑制、権限制御つき社内文書連携。</div>
+        <div class="tags"><span>LLM</span><span>RAG</span><span>ベクトル検索</span><span>出典提示</span></div></div>
+      <div class="row"><div class="k"><span class="badge b-ux">UI/UX</span></div><div class="v">チャット画面＋根拠カード（参照元プレビュー）。Slack / Teams / Kintone に埋め込み、「どの文書から答えたか」をワンクリックで確認。</div></div>
+    </div>
+
+    <div class="item">
+      <div class="head"><span class="ic">🔎</span><h3>対話型BI（自然言語データ分析）</h3></div>
+      <p class="sub">BIを“見る”から“聞く”へ</p>
+      <div class="row"><div class="k"><span class="badge b-gap">補完</span>手薄な点</div><div class="v">Kintone/BIはダッシュボードを見るだけ。新しい問いが出るたび人手で集計・作図が必要。</div></div>
+      <div class="row"><div class="k"><span class="badge b-ai">AI技術</span></div><div class="v">自然言語→クエリ変換（NL2SQL/NL2Query）、最適なグラフ自動選択、インサイト要約と異常の自動説明。</div>
+        <div class="tags"><span>NL2SQL</span><span>自動可視化</span><span>要約生成</span><span>異常説明</span></div></div>
+      <div class="row"><div class="k"><span class="badge b-ux">UI/UX</span></div><div class="v">検索バーに日本語で質問→即グラフ＋一言要約。フォローアップ質問で深掘り、結果をワンクリックでKintone/BIに保存。</div></div>
+    </div>
+
+    <div class="item">
+      <div class="head"><span class="ic">📈</span><h3>需要予測・最適化</h3></div>
+      <p class="sub">予測の“その先”の意思決定支援</p>
+      <div class="row"><div class="k"><span class="badge b-gap">補完</span>手薄な点</div><div class="v">予測系AIが基礎的で、需要予測や在庫・人員・配車などの最適化（打ち手の自動算出）まで踏み込めていない。</div></div>
+      <div class="row"><div class="k"><span class="badge b-ai">AI技術</span></div><div class="v">時系列予測（季節性・天候・イベント等の外部要因）＋最適化ソルバー（在庫/シフト/ルート）、シナリオシミュレーション。</div>
+        <div class="tags"><span>時系列予測</span><span>最適化</span><span>What-if</span><span>信頼区間</span></div></div>
+      <div class="row"><div class="k"><span class="badge b-ux">UI/UX</span></div><div class="v">予測を信頼区間つきで提示、What-ifスライダーで条件を変えて即再計算、推奨アクションと根拠を並べて計画に落とし込み。</div></div>
+    </div>
+
+    <div class="item">
+      <div class="head"><span class="ic">🎙️</span><h3>音声AI・議事録 / AIエージェント</h3></div>
+      <p class="sub">会話の資産化と“判断を含む”自動化</p>
+      <div class="row"><div class="k"><span class="badge b-gap">補完</span>手薄な点</div><div class="v">会議・電話・現場音声が活用されていない。RPAは定型作業のみで、判断や複数ステップを伴う業務は未対応。</div></div>
+      <div class="row"><div class="k"><span class="badge b-ai">AI技術</span></div><div class="v">音声認識（話者分離）＋議事録要約・ToDo抽出、問い合わせ自動応答、ツール連携で複数手順を実行するAIエージェント。</div>
+        <div class="tags"><span>音声認識</span><span>要約</span><span>AIエージェント</span><span>ツール連携</span></div></div>
+      <div class="row"><div class="k"><span class="badge b-ux">UI/UX</span></div><div class="v">録音→自動で議事録＋決定事項/タスク化。エージェントの実行ログを可視化し、人が承認・介入できる「半自動」フローに。</div></div>
+    </div>
+
+  </div>
+
+  <div class="footer">提案カタログ｜MIYABI Corporation — AI技術 ＋ UI/UX（ラストワンマイル）</div>
+</div>
+</body>
+</html>
