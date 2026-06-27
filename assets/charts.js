@@ -1,4 +1,4 @@
-/* Dependency-free canvas charts for the MIYABI demos.
+/* Dependency-free canvas charts for the IoT activation demos.
    Lightweight on purpose: no build step, works offline by double-click. */
 (function (global) {
   const COL = {

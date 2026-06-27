@@ -6,3 +6,5 @@ Thumbs.db
 .vscode/
 
 # vendored (none currently; charts are dependency-free)
+
+.vercel

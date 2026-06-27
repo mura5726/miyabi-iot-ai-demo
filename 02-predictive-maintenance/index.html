@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>予兆保全ダッシュボード | MIYABI AI Solutions</title>
+<title>予兆保全ダッシュボード | AI Solutions</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><span class="mi">MIYABI</span><span class="x">|</span><span class="ea">AI Solutions</span></div>
+    <div class="brand"><span class="ea">AI Solutions</span></div>
     <div class="crumbs"><a href="../index.html">← デモ一覧</a></div>
   </div>
 
   <h1 class="page-title">予兆保全ダッシュボード <span class="pill live"><span class="dot"></span>LIVE</span></h1>
   <p class="subtitle">
     設備センサーの劣化トレンドから<b>故障時期を予測し、計画停止に置き換える</b>。突発停止による損失を未然に回避。
-    <span class="pill">取得：IoTセンサー</span><span class="pill">基盤：AWS</span><span class="pill">可視化：Kintone / BI</span><span class="pill">予測・分析：MIYABI</span>
+    <span class="pill">取得：IoTセンサー</span><span class="pill">基盤：AWS</span><span class="pill">可視化：Kintone / BI</span><span class="pill">予測・分析：AI</span>
   </p>
 
   <div class="kpis">
@@ -51,7 +51,7 @@
     </div>
   </div>
 
-  <div class="footer">合成データによるデモ｜MIYABI Corporation — AIラストワンマイル提案</div>
+  <div class="footer">合成データによるデモ｜AIラストワンマイル提案</div>
 </div>
 
 <script src="../assets/charts.js"></script>
@@ -122,7 +122,4 @@ function renderAnomaly(){
 document.getElementById('k-rul').innerHTML = rul+' <small>日</small>';
 document.getElementById('rul-inline').textContent = rul;
 renderTrend(); renderDevices(); renderAnomaly();
-window.addEventListener('resize', ()=>{ renderTrend(); renderAnomaly(); });
-</script>
-</body>
-</html>
+window.addEventListener('resize', ()=>{ 
